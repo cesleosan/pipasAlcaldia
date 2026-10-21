@@ -3,3 +3,6 @@
 !/storage/.gitkeep
 /tmp/
 /.env
+
+# Clon local anidado; no forma parte de la aplicación.
+/pipasAlcaldia/

@@ -36,6 +36,7 @@ if(!isset($_SESSION['user']))redirect('login');
 $_SESSION['last_activity']=time();$userId=(int)$_SESSION['user']['id_usuario'];
 if(!can('read')){http_response_code(403);view('error',['title'=>'Acceso restringido','message'=>'Tu perfil no tiene acceso al módulo Padrón.']);exit;}
 try {
+    if(str_starts_with($route,'ps-')){require __DIR__.'/../app/controllers/payments.php';exit;}
     if(in_array($route,['map-js','map-css'],true)){
         $js=$route==='map-js';header('Content-Type: '.($js?'application/javascript':'text/css').'; charset=utf-8');
         readfile(__DIR__.'/../app/assets/leaflet.'.($js?'js':'css'));exit;
