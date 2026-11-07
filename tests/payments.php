@@ -22,6 +22,10 @@ ok($p->batch($block,false)['nuevos']===40 && !(int)$db->query('SELECT COUNT(*) F
 $p->batch($block,true);ok($p->batch($block,true)['omitidos']===40,'Bloque repetido no duplica folios');
 no(fn()=>$p->batch(array_replace($block,['fin'=>1001]),true),'Límite de bloque');
 $first=(int)$p->available(1)[0]['id'];
+$beforePreview=(int)$db->query('SELECT COUNT(*) FROM auditoria')->fetchColumn();
+$draft=$p->preview(1,$first);
+ok($draft['estado']==='borrador' && $draft['token']===null && $draft['data']['importes']===null,'Vista previa con IVA pendiente sin QR válido');
+ok($p->folio($first)['estado']==='disponible' && (int)$db->query('SELECT COUNT(*) FROM ps_cobro')->fetchColumn()===0 && (int)$db->query('SELECT COUNT(*) FROM auditoria')->fetchColumn()===$beforePreview,'Vista previa no escribe cobros, folios ni auditoría');
 no(fn()=>$p->pay(request($p,$first)),'No cobra con reglas pendientes');
 $cfg=['tarifa_modo'=>'total','iva_puntos'=>1600,'vigencia_dias'=>60,'volumen_m3'=>8,'operacion_confirmada'=>1,'version'=>1];
 $p->saveSettings($cfg);
@@ -37,6 +41,7 @@ ok($p->balance(1)['consumidos']===1 && $p->folio($first)['estado']==='utilizado'
 no(fn()=>$p->quote(1,$first),'Folio utilizado no se vuelve a ofrecer');
 $snap=$p->receipt($sale)['snapshot'];$db->exec("UPDATE padron SET telefono='5599999999' WHERE id_padron=1");
 ok($p->receipt($sale)['snapshot']===$snap,'Reimpresión conserva los datos de emisión');
+ok(str_contains($p->receipt($sale)['data']['domicilio'],'Ext./Mza.'),'Recibo identifica exterior y manzana');
 $token='PIPAS1:'.$p->receipt($sale)['token'];
 ok($p->lookup($token)===$sale && $p->receipt($sale)['entregado_en']===null,'QR consulta sin registrar entrega');
 no(fn()=>$p->lookup('2268825'),'QR legado no se interpreta como ID nuevo');

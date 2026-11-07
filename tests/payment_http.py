@@ -35,6 +35,7 @@ fid=re.search(r'name="folio"><option value="(\d+)"',h).group(1)
 checkout='ps-cobrar&id=1&folio='+fid
 code,h,_=call(c,checkout);check(code==200 and 'Confirmar cobro' in h and '$$' not in h,'checkout importes y formulario')
 (out/'checkout.html').write_text(h.replace('/css/','css/').replace('/js/','js/').replace('/logos/','logos/'),encoding='utf-8')
+code,pdf,_=call(c,'ps-preview&id=1&folio='+fid,binary=True);check(code==200 and pdf.startswith(b'%PDF'),'vista previa autenticada sin cobrar')
 req={k:field(h,k) for k in ['csrf','accion','id_padron','id_folio','revision','solicitud']};req['telefono']='5512345678';req['accion']='cobrar'
 code,_,_=call(c,checkout,{**req,'csrf':'bad'});check(code==419,'cobro exige CSRF')
 code,h,url=call(c,checkout,req);check(code==200 and 'ps-recibo' in url,'POST cobro llega al comprobante')
@@ -42,9 +43,11 @@ saved=url
 code,h,url=call(c,checkout,req);check(code==200 and url==saved,'POST repetido devuelve mismo comprobante')
 sale_id=urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)['id'][0]
 code,pdf,_=call(c,'ps-pdf&id='+sale_id,binary=True);check(code==200 and pdf.startswith(b'%PDF'),'PDF autenticado')
+code,pdf,_=call(c,'ps-pdf&id='+sale_id+'&copias=3',binary=True);check(code==200 and pdf.startswith(b'%PDF'),'tres ejemplares del mismo cobro')
+code,_,_=call(c,'ps-pdf&id='+sale_id+'&copias=4');check(code==422,'rechaza más de tres ejemplares')
 code,xlsx,_=call(c,'ps-excel',binary=True);check(code==200 and xlsx.startswith(b'PK'),'Excel real XLSX autenticado')
 a=login('altas_test','Test-only-altas-2026')
-for route in ['ps-inicio','ps-config','ps-folios','ps-pdf&id='+sale_id,'ps-excel','ps-recibo&id='+sale_id]:
+for route in ['ps-inicio','ps-config','ps-folios','ps-pdf&id='+sale_id,'ps-excel','ps-recibo&id='+sale_id,'ps-preview&id=1&folio='+fid]:
  code,_,_=call(a,route);check(code==403,'ALTAS sin permiso rechazado '+route)
 code,html,_=call(a,'editar&id=1')
 code,_,_=call(a,checkout,{**req,'csrf':field(html,'csrf')});check(code==403,'ALTAS no puede cobrar por POST')

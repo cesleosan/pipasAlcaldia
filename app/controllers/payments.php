@@ -41,11 +41,13 @@ if($method==='POST'){
         }
     }catch(DomainException $e){$error=$e->getMessage();http_response_code(422);}
 }
-if($route==='ps-pdf'){
-    $receipt=$payments->receipt($id);
+if(in_array($route,['ps-pdf','ps-preview'],true)){
+    $draft=$route==='ps-preview';
+    $copies=isset($_GET['copias'])?Validation::integer($_GET,'copias',1,3):1;
+    $receipt=$draft?$payments->preview($id,Validation::integer($_GET,'folio',1,PHP_INT_MAX)):$payments->receipt($id);
     require_once __DIR__.'/../lib/PaymentDocuments.php';
-    $bytes=PaymentDocuments::pdf($receipt);
-    header('Content-Type: application/pdf');header('Content-Disposition: inline; filename="recibo-pipas-'.$id.'.pdf"');
+    $bytes=PaymentDocuments::pdf($receipt,$copies);
+    header('Content-Type: application/pdf');header('Content-Disposition: inline; filename="'.($draft?'vista-previa':'recibo').'-pipas-'.$id.'.pdf"');
     echo $bytes;return;
 }
 if($route==='ps-verificar' && isset($_GET['codigo'])){

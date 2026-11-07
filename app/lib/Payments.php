@@ -118,6 +118,20 @@ final class Payments {
         $revision=hash('sha256',json_encode([$p,$f,$s,$balance],JSON_THROW_ON_ERROR));
         return ['person'=>$p,'folio'=>$f,'settings'=>$s,'amount'=>$amount,'balance'=>$balance,'revision'=>$revision,'extras'=>$this->extras($id),'operator'=>$u];
     }
+    public static function receiptData(array $q,string $phone,bool $extra,DateTimeImmutable $now): array {
+        $p=$q['person'];$s=$q['settings'];
+        return ['version'=>2,'folio'=>self::label($q['folio']),'padron'=>$p['folio'],'nombre'=>$p['nombre_completo'],
+            'domicilio'=>trim($p['calle'].' · Ext./Mza. '.$p['num_ext_mza'].($p['num_int_lote']!==''?' · Int./Lote '.$p['num_int_lote']:'')),
+            'colonia'=>$p['colonia_nombre'],'cp'=>$p['cp'],'telefono'=>$phone,'garza'=>$p['caja_nombre'],'operador'=>$q['operator']['nombre'],
+            'fecha'=>$now->format('Y-m-d H:i:s'),'vence'=>$now->modify('+'.(int)$s['vigencia_dias'].' days')->format('Y-m-d'),
+            'volumen_m3'=>(int)$s['volumen_m3'],'vigencia_dias'=>(int)$s['vigencia_dias'],'tarifa_modo'=>$s['tarifa_modo'],
+            'iva_puntos'=>(int)$s['iva_puntos'],'tipo'=>$extra?'Extraordinario':'Regular','importes'=>$q['amount']];
+    }
+    public function preview(int $id,int $folio): array {
+        $q=$this->quote($id,$folio);
+        return ['id'=>null,'estado'=>'borrador','entregado_en'=>null,'token'=>null,
+            'data'=>self::receiptData($q,(string)($q['person']['telefono']??''),false,new DateTimeImmutable())];
+    }
     public function pay(array $in): int {
         $this->access();
         $id=Validation::integer($in,'id_padron',1,2147483647);$fid=Validation::integer($in,'id_folio',1,PHP_INT_MAX);
@@ -146,7 +160,7 @@ final class Payments {
                 if(!$found || (int)$found['restantes']<1)throw new DomainException('La autorización extraordinaria no tiene viajes disponibles.');
             }elseif($q['balance']['consumidos']>=(int)$p['dotacion'])throw new DomainException('Se agotó la dotación mensual. Requiere autorización extraordinaria disponible.');
             $now=new DateTimeImmutable();$expires=$now->modify('+'.(int)$s['vigencia_dias'].' days')->format('Y-m-d');
-            $snapshot=['version'=>1,'folio'=>self::label($q['folio']),'padron'=>$p['folio'],'nombre'=>$p['nombre_completo'],'domicilio'=>trim($p['calle'].' '.$p['num_ext_mza'].' '.$p['num_int_lote']),'colonia'=>$p['colonia_nombre'],'cp'=>$p['cp'],'telefono'=>$phone,'garza'=>$p['caja_nombre'],'operador'=>$q['operator']['nombre'],'fecha'=>$now->format('Y-m-d H:i:s'),'vence'=>$expires,'volumen_m3'=>(int)$s['volumen_m3'],'vigencia_dias'=>(int)$s['vigencia_dias'],'tarifa_modo'=>$s['tarifa_modo'],'iva_puntos'=>(int)$s['iva_puntos'],'tipo'=>$extra?'Extraordinario':'Regular','importes'=>$q['amount']];
+            $snapshot=self::receiptData($q,$phone,$extra!==null,$now);
             $this->q('INSERT INTO ps_cobro(id_folio,id_padron,id_dotacion,id_extra,id_caja,id_usuario,periodo,creado_en,vence_el,base_centavos,iva_centavos,total_centavos,snapshot,token,solicitud) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$fid,$id,$p['id_dotacion'],$extra,$p['id_caja'],$this->actor,$now->format('Y-m'),$snapshot['fecha'],$expires,$q['amount']['base'],$q['amount']['iva'],$q['amount']['total'],json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),bin2hex(random_bytes(24)),$key]);
             $sale=(int)$this->db->lastInsertId();
             $this->q("UPDATE ps_folio SET estado='utilizado' WHERE id=?",[$fid]);
