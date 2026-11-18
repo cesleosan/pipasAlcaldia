@@ -10,6 +10,7 @@ require_once __DIR__.'/lib/UserAssignment.php';
 require_once __DIR__.'/lib/Captcha.php';
 require_once __DIR__.'/lib/Padron.php';
 require_once __DIR__.'/lib/Payments.php';
+require_once __DIR__.'/lib/Operations.php';
 require_once __DIR__.'/lib/helpers.php';
 if (PHP_SAPI !== 'cli') {
     ini_set('display_errors', '0');

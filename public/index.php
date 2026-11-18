@@ -36,6 +36,15 @@ if(!isset($_SESSION['user']))redirect('login');
 $_SESSION['last_activity']=time();$userId=(int)$_SESSION['user']['id_usuario'];
 if(!can('read')){http_response_code(403);view('error',['title'=>'Acceso restringido','message'=>'Tu perfil no tiene acceso al módulo Padrón.']);exit;}
 try {
+    if(str_starts_with($route,'op-')){require __DIR__.'/../app/controllers/operations.php';exit;}
+    if($route==='padron-excel'){
+        authorize('read');$rows=$model->search($_GET,true)['rows'];
+        require_once __DIR__.'/../app/vendor/xlsx/SimpleXLSXGen.php';
+        $raw=static fn($v)=>\Shuchkin\SimpleXLSXGen::raw((string)($v??''));
+        $data=[['Folio','Nombre','CURP','Fecha alta','Garza de registro','Colonia','Calle','Exterior / Manzana','Interior / Lote','Estado','Viajes autorizados','Tarifa por viaje']];
+        foreach($rows as $r)$data[]=[...array_map($raw,[$r['folio'],$r['nombre_completo'],$r['curp'],$r['fecha_alta'],$r['caja_nombre'],$r['colonia_nombre'],$r['calle'],$r['num_ext_mza'],$r['num_int_lote'],statusLabel($r['status_padron'])]),(int)$r['dotacion'],(float)$r['tarifa']];
+        \Shuchkin\SimpleXLSXGen::fromArray($data,'Padron')->downloadAs('padron-beneficiarios.xlsx');exit;
+    }
     if(str_starts_with($route,'ps-')){require __DIR__.'/../app/controllers/payments.php';exit;}
     if(in_array($route,['map-js','map-css'],true)){
         $js=$route==='map-js';header('Content-Type: '.($js?'application/javascript':'text/css').'; charset=utf-8');

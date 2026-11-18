@@ -150,6 +150,7 @@ final class Payments {
             }
             $s=$this->settings(true);$this->folio($fid,true);
             $q=$this->quote($id,$fid);$p=$q['person'];
+            Operations::assertCashHours($this->db,(int)$p['id_caja']);
             if(!hash_equals($q['revision'],$revision))throw new DomainException('Cambió el expediente, la cuota o la configuración. Revisa el cobro nuevamente.');
             if($p['status_padron']!=='1' || $p['status_domicilio']!=='1')throw new DomainException('El beneficiario y su domicilio deben estar activos.');
             if(!$q['amount'] || !$s['operacion_confirmada'])throw new DomainException('ROOT debe confirmar las reglas de cobro y la tarifa en Configuración.');
@@ -203,6 +204,7 @@ final class Payments {
         });
     }
     public function delivered(int $id): void {
+        if((new Operations($this->db,$this->actor))->ready())throw new DomainException('Registra la entrega desde Operación y transporte, incluyendo vehículo, volumen y soporte.');
         $this->access(true);$r=$this->receipt($id);
         Database::transaction($this->db,function()use($id,$r){
             (new Padron($this->db))->get((int)$r['id_padron'],true);$r=$this->receipt($id);

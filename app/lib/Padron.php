@@ -62,7 +62,7 @@ final class Padron {
         if($lock) $this->q('SELECT id_padron FROM padron WHERE id_padron=? FOR UPDATE',[$id]);
         $r=$this->q($this->base().' WHERE p.id_padron=?',[$id])->fetch();if(!$r) throw new DomainException('No se encontró el beneficiario.');return $r;
     }
-    public function search(array $f): array {
+    public function search(array $f,bool $export=false): array {
         $where=[];$p=[];$term=trim((string)($f['q']??''));$by=$f['by']??'nombre';
         if($term!=='') {
             if($by==='folio'){$where[]='(p.folio=? OR p.id_padron=?)';$p[]=$term;$p[]=ctype_digit($term)?(int)$term:0;}
@@ -72,8 +72,12 @@ final class Padron {
         }
         if(in_array($f['status']??'',['0','1','2','3','4','5'],true)){$where[]='p.status_padron=?';$p[]=$f['status'];}
         if((int)($f['colonia']??0)>0){$where[]='d.colonia_id_colonia=?';$p[]=(int)$f['colonia'];}
+        if((int)($f['caja']??0)>0){$where[]='p.id_caja=?';$p[]=Validation::integer($f,'caja',1,2147483647);}
+        foreach(['desde'=>'>=','hasta'=>'<='] as $key=>$operator){if(($f[$key]??'')!==''){$where[]="p.fecha_alta $operator ?";$p[]=Operations::date($f,$key);}}
+        if(!empty($f['desde']) && !empty($f['hasta']) && $f['desde']>$f['hasta'])throw new DomainException('La fecha inicial debe ser anterior a la final.');
         $sql=$this->base().($where?' WHERE '.implode(' AND ',$where):'');
         $total=(int)$this->q('SELECT COUNT(*) FROM ('.$sql.') results_count',$p)->fetchColumn();
+        if($export){if($total>10000)throw new DomainException('Hay más de 10,000 beneficiarios. Ajusta los filtros para exportar el resultado completo.');return ['rows'=>$this->q($sql.' ORDER BY p.id_padron DESC',$p)->fetchAll(),'total'=>$total,'page'=>1,'pages'=>1];}
         $page=max(1,min((int)($f['page']??1),max(1,(int)ceil($total/15))));$offset=($page-1)*15;
         return ['rows'=>$this->q($sql." ORDER BY p.id_padron DESC LIMIT 15 OFFSET $offset",$p)->fetchAll(),'total'=>$total,'page'=>$page,'pages'=>max(1,(int)ceil($total/15))];
     }
