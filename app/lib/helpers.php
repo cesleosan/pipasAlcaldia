@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 function e(mixed $v): string { return htmlspecialchars((string)($v??''),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
-function url(string $route='dashboard',array $params=[]): string { global $config; return $config['base_path'].'/index.php?'.http_build_query(['route'=>$route]+$params); }
+function url(string $route='dashboard',array $params=[]): string { global $config; return $config['base_path'].'/index.php?'.http_build_query(['route'=>$route]+(!empty($config['demo_mode'])?['entorno'=>'demo']:[])+$params); }
 function asset(string $path): string { global $config; return $config['base_path'].'/'.$path; }
 function redirect(string $route,array $params=[]): never { header('Location: '.url($route,$params),true,303); exit; }
 function csrf(): string { return '<input type="hidden" name="csrf" value="'.e($_SESSION['csrf']).'">'; }
@@ -44,4 +44,10 @@ function icon(string $name): string {
 function statusLabel(mixed $s): string { return ['0'=>'Sin clasificar','1'=>'Activo','2'=>'Bloqueado','3'=>'Baja','4'=>'Estado 4 · por homologar','5'=>'Estado 5 · por homologar'][(string)$s]??'Sin clasificar'; }
 function badge(mixed $s): string { return '<span class="badge status-'.e($s).'">'.statusLabel($s).'</span>'; }
 function money(mixed $n): string { return '$'.number_format((float)$n,2); }
-function view(string $template,array $data=[]): void { global $config; extract($data,EXTR_SKIP); ob_start();require __DIR__.'/../views/'.$template.'.php';$content=ob_get_clean();require __DIR__.'/../views/layout.php'; }
+function view(string $template,array $data=[]): void {
+    global $config; extract($data,EXTR_SKIP); ob_start();require __DIR__.'/../views/'.$template.'.php';$content=ob_get_clean();
+    ob_start();require __DIR__.'/../views/layout.php';$html=ob_get_clean();
+    // Los formularios GET reemplazan la query: conservar explícitamente el entorno.
+    if(!empty($config['demo_mode']))$html=preg_replace('/(<form\b[^>]*>)/i','$1<input type="hidden" name="entorno" value="demo">',$html);
+    echo $html;
+}

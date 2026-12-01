@@ -12,7 +12,9 @@ final class OperationDocuments {
         $header=static function()use($pdf,$r,$s){
             $pdf->AddPage();$pdf->Image(__DIR__.'/../../public/logos/alcaldia-tlalpan-guinda.png',10,10,35);$pdf->SetXY(50,10);$pdf->SetFont('Helvetica','B',13);$pdf->Cell(150,7,self::text('RELACIÓN DE SERVICIOS DE PIPAS'));$pdf->SetXY(50,18);$pdf->SetFont('Helvetica','',10);$pdf->Cell(150,6,self::text('Soporte '.$r['folio'].' · '.strtoupper($r['estado'])));$pdf->SetXY(10,34);
             self::line($pdf,$s['organizacion'],11);self::line($pdf,'Contrato: '.$s['contrato']['numero'].' · Periodo '.$s['periodo']['desde'].' al '.$s['periodo']['hasta']);
-            self::line($pdf,'Emisión: '.$r['creado_en'].' · Documento administrativo, no CFDI.');$pdf->Ln(3);
+            self::line($pdf,'Emisión: '.$r['creado_en'].' · Documento administrativo, no CFDI.');
+            if(!empty($GLOBALS['config']['demo_mode']))self::line($pdf,'DEMOSTRACIÓN · DATOS FICTICIOS · SIN VALIDEZ',10);
+            $pdf->Ln(3);
         };$header();
         $columns=[10,38,25,32,15,22,23,25];$labels=['No.','Recibo','Vehículo','Zona / Garza','m³','Base/m³','Importe base','Fecha'];
         $tableHead=static function()use($pdf,$columns,$labels){$pdf->SetFillColor(119,51,87);$pdf->SetTextColor(255);$pdf->SetFont('Helvetica','B',8);foreach($labels as $i=>$l)$pdf->Cell($columns[$i],7,self::text($l),0,0,'L',true);$pdf->Ln();$pdf->SetTextColor(35);};$tableHead();

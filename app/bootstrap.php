@@ -4,6 +4,15 @@ date_default_timezone_set('America/Mexico_City');
 $config = ['db_host'=>'127.0.0.1','db_port'=>'3306','db_name'=>'pipas_tlalpan','db_user'=>'pipas_app','db_pass'=>'','base_path'=>'','environment'=>'production','google_maps_key'=>''];
 if (is_file(__DIR__.'/config.local.php')) $config = array_replace($config, require __DIR__.'/config.local.php');
 foreach (array_keys($config) as $key) { $value = getenv('PIPAS_'.strtoupper($key)); if ($value !== false) $config[$key] = $value; }
+$config['demo_mode']=false;
+if(PHP_SAPI!=='cli' && isset($_GET['entorno'])){
+    $demoFile=__DIR__.'/../storage/demo.json';
+    $demo=is_file($demoFile)?json_decode(file_get_contents($demoFile),true):null;
+    if($_GET['entorno']!=='demo' || !$demo || ($demo['db_name']??'')!==$config['db_name'].'_demo'){
+        http_response_code(404);header('Content-Type: text/plain; charset=utf-8');exit('La demostración no está disponible.');
+    }
+    $config['db_name']=$demo['db_name'];$config['environment']='demo';$config['demo_mode']=true;
+}
 require_once __DIR__.'/lib/Database.php';
 require_once __DIR__.'/lib/Validation.php';
 require_once __DIR__.'/lib/UserAssignment.php';

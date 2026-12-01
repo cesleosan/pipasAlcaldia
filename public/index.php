@@ -38,7 +38,7 @@ $_SESSION['functional_access']=UserAccess::current($db,$userId);
 try {
     if($route==='preparacion'){
         authorize('manage');$installation=SetupStatus::inspect($db);$paymentsReady=!(bool)$installation[1]['missing'];$operationsReady=!(bool)$installation[2]['missing'];
-        view('preparation',['title'=>'Preparar módulos','installation'=>$installation,'databaseName'=>$db->query('SELECT DATABASE()')->fetchColumn(),'paymentsReady'=>$paymentsReady,'operationsReady'=>$operationsReady,'cashSettings'=>$paymentsReady?(new Payments($db,$userId))->settings():null]);exit;
+        view('preparation',['title'=>'Centro de operación','installation'=>$installation,'databaseName'=>$db->query('SELECT DATABASE()')->fetchColumn(),'paymentsReady'=>$paymentsReady,'operationsReady'=>$operationsReady,'cashSettings'=>$paymentsReady?(new Payments($db,$userId))->settings():null]);exit;
     }
     if($route==='dashboard' && !can('read')){
         if(canPayments())redirect('ps-inicio');

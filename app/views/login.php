@@ -3,6 +3,7 @@
  <div><strong>Alcaldía Tlalpan</strong><span>Sistema de distribución de agua</span></div>
  <span class="government-tag">PLATAFORMA INSTITUCIONAL</span>
 </header>
+<?php if(!empty($config['demo_mode'])):?><div class="demo-banner"><?= icon('grid') ?><span><strong>Demostración de PIPAS</strong>Accede con tu cuenta DEMO. Todos los registros son ficticios.</span></div><?php endif;?>
 <main class="login-shell" id="main">
  <section class="login-story" aria-labelledby="service-title">
   <div class="service-label"><?= icon('drop') ?><span>GESTIÓN DEL AGUA · TLALPAN</span></div>

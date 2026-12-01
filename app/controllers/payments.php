@@ -45,6 +45,7 @@ if(in_array($route,['ps-pdf','ps-preview'],true)){
     $draft=$route==='ps-preview';
     $copies=isset($_GET['copias'])?Validation::integer($_GET,'copias',1,3):1;
     $receipt=$draft?$payments->preview($id,Validation::integer($_GET,'folio',1,PHP_INT_MAX)):$payments->receipt($id);
+    if(!empty($config['demo_mode']))$receipt['demo']=true;
     require_once __DIR__.'/../lib/PaymentDocuments.php';
     $bytes=PaymentDocuments::pdf($receipt,$copies);
     header('Content-Type: application/pdf');header('Content-Disposition: inline; filename="'.($draft?'vista-previa':'recibo').'-pipas-'.$id.'.pdf"');

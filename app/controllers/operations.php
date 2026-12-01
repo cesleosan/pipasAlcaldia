@@ -18,7 +18,7 @@ if($method==='POST'){
         $action=Validation::text($_POST,'accion',30);
         $allowed=['op-catalogos'=>['guardar'],'op-entregas'=>['entregar','anular'],'op-corregir'=>['preview-fecha','corregir'],'op-facturas'=>['previsualizar','emitir'],'op-factura'=>['cancelar'],'op-importar'=>['preview-csv','importar'],'op-config'=>['permiso','horario']];
         if(!in_array($action,$allowed[$route]??[],true))throw new DomainException('Acción inválida para esta pantalla.');
-        if($action==='guardar'){$op->save($kind,$_POST);flash('Registro guardado con historial de cambios.');redirect('op-catalogos',['tipo'=>$kind]);}
+        if($action==='guardar'){$input=$_POST;if($kind==='tarifa' && isset($input['iva_porcentaje']))$input['iva_puntos']=Operations::money(Validation::text($input,'iva_porcentaje',6));$op->save($kind,$input);flash('Registro guardado con historial de cambios.');redirect('op-catalogos',['tipo'=>$kind]);}
         if($action==='entregar'){$saved=$op->delivery($_POST);flash('Entrega #'.$saved.' registrada con su costo histórico.');redirect('op-entregas');}
         if($action==='anular'){if(!isset($_POST['confirmar']))throw new DomainException('Confirma la anulación del registro.');$op->cancelDelivery(Validation::integer($_POST,'id',1,2147483647),Validation::text($_POST,'motivo',500));flash('Registro de entrega anulado. El recibo conserva su marca de entrega física.');redirect('op-entregas');}
         if($action==='previsualizar')$preview=$op->quoteInvoice($_POST);

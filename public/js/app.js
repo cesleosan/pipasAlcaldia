@@ -76,9 +76,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  const points=JSON.parse(target.dataset.points||'[]');
  if(!points.length){target.hidden=true;status.textContent='No hay coordenadas registradas para este periodo.';return;}
  if(!window.L){status.textContent='El mapa no está disponible. Los datos del reporte se conservan.';return;}
- const map=L.map(target,{scrollWheelZoom:false}).setView([19.2879,-99.1677],11);
+ const map=L.map(target,{scrollWheelZoom:false,preferCanvas:true}).setView([19.2879,-99.1677],11);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map).on('tileerror',()=>{status.textContent='No se pudo cargar el mapa base. Revisa tu conexión.';});
  const bounds=[];
  points.forEach(p=>{if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return;const label=document.createElement('span');label.textContent=p.label;L.circleMarker([p.lat,p.lng],{radius:6,color:'#773357',fillOpacity:0.6}).addTo(map).bindPopup(label);bounds.push([p.lat,p.lng]);});
  if(bounds.length)map.fitBounds(bounds,{padding:[25,25],maxZoom:15});
+ new ResizeObserver(()=>map.invalidateSize()).observe(target);
 });
