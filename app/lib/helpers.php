@@ -5,7 +5,22 @@ function url(string $route='dashboard',array $params=[]): string { global $confi
 function asset(string $path): string { global $config; return $config['base_path'].'/'.$path; }
 function redirect(string $route,array $params=[]): never { header('Location: '.url($route,$params),true,303); exit; }
 function csrf(): string { return '<input type="hidden" name="csrf" value="'.e($_SESSION['csrf']).'">'; }
-function can(string $action): bool { $role=(int)($_SESSION['user']['perfil']??0);return $role===1 || ($role===11 && in_array($action,['read','edit'])); }
+function can(string $action): bool {
+    $role=(int)($_SESSION['user']['perfil']??0);
+    if($role===1)return true;
+    if($role!==11 || !in_array($action,['read','edit'],true))return false;
+    $scope=$_SESSION['functional_access']??null;
+    return $scope===null || !empty($scope[$action==='read'?'padron_consulta':'padron_edicion']);
+}
+function profileLabel(): string {
+    if(can('manage'))return 'Administración · ROOT';
+    $key=$_SESSION['functional_access']['plantilla']??'altas';
+    return UserAccess::PROFILES[$key][0]??'Acceso personalizado';
+}
+function canOperationCapability(string $cap): bool {
+    global $db;
+    return canOperations() && (new Operations($db,(int)$_SESSION['user']['id_usuario']))->allowed($cap);
+}
 function authorize(string $action): void { if(!can($action)) {http_response_code(403);throw new DomainException('No tienes permiso para realizar esta operación.');} }
 function canPayments(): bool {
     global $db;

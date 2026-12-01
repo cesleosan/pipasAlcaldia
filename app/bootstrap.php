@@ -7,6 +7,8 @@ foreach (array_keys($config) as $key) { $value = getenv('PIPAS_'.strtoupper($key
 require_once __DIR__.'/lib/Database.php';
 require_once __DIR__.'/lib/Validation.php';
 require_once __DIR__.'/lib/UserAssignment.php';
+require_once __DIR__.'/lib/UserAccess.php';
+require_once __DIR__.'/lib/SetupStatus.php';
 require_once __DIR__.'/lib/Captcha.php';
 require_once __DIR__.'/lib/Padron.php';
 require_once __DIR__.'/lib/Payments.php';

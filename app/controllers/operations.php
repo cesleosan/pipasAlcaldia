@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $op=new Operations($db,$userId);
-if(!$op->ready()){http_response_code(503);view('error',['title'=>'Preparar operación y transporte','message'=>'El módulo necesita la migración 004_operacion_integral.sql. Consulta docs/DESPLIEGUE_OPERACION.md. El padrón y los cobros existentes siguen disponibles.']);return;}
+if(!$op->ready()){http_response_code(503);view('module-pending',['title'=>'Preparar operación y transporte']);return;}
 try{$op->access();}catch(DomainException $e){http_response_code(403);throw $e;}
 $routes=['op-inicio','op-catalogos','op-importar','op-entregas','op-corregir','op-facturas','op-factura','op-pdf','op-respaldo','op-reportes','op-excel','op-config','op-pendientes','op-verificar'];
 if(!in_array($route,$routes,true)){http_response_code(404);throw new DomainException('Pantalla de operación no encontrada.');}
@@ -58,6 +58,7 @@ $data=['title'=>'Operación y transporte','op'=>$op,'error'=>$error,'preview'=>$
 if(in_array($route,['op-inicio','op-entregas','op-facturas','op-reportes','op-excel'],true))$data['deliveries']=$op->deliveries($from,$to);
 if($route==='op-excel'){require_once __DIR__.'/../lib/OperationDocuments.php';OperationDocuments::xlsx($data['deliveries'],$from,$to)->downloadAs('operacion-pipas.xlsx');return;}
 if($route==='op-catalogos'){$data['rows']=$op->rows($kind);$data['editing']=$id?$op->one($kind,$id):null;}
+if($route==='op-entregas' && $op->allowed('captura'))$data['pendingReceipts']=$op->pendingReceipts();
 if($route==='op-factura')$data['receipt']=$op->invoiceRecord($id);
 if($route==='op-facturas')$data['invoices']=$op->invoices();
 if($route==='op-inicio')$data['budgets']=$op->budgets();

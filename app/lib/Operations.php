@@ -109,6 +109,15 @@ final class Operations {
             $this->audit('Permisos de operación',['id_usuario'=>$id,'antes'=>$old,'consulta'=>$r,'captura'=>$c,'finanzas'=>$f]);
         });
     }
+    public function pendingReceipts(): array {
+        $this->access('captura');$params=[];$scope='';
+        if(!$this->allowed('admin')){
+            $caja=$this->q('SELECT a.id_caja FROM usuario_asignacion a JOIN caja c ON c.id_caja=a.id_caja AND c.activo=1 WHERE a.id_usuario=?',[$this->actor])->fetchColumn();
+            if(!$caja)return [];
+            $scope=' AND c.id_caja=?';$params[]=$caja;
+        }
+        return $this->q("SELECT c.id,c.snapshot,c.vence_el FROM ps_cobro c WHERE c.estado='vigente' AND c.entregado_en IS NULL AND c.vence_el>=CURRENT_DATE() $scope ORDER BY c.id DESC LIMIT 100",$params)->fetchAll();
+    }
     public function delivery(array $in): int {
         return $this->write('captura',function()use($in){
             $id=Validation::integer($in,'id_cobro',1,PHP_INT_MAX);

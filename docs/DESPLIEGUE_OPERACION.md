@@ -1,5 +1,29 @@
 # Despliegue de operación y transporte — 17 de noviembre de 2026
 
+## Actualización de flujos — 25 de noviembre de 2026
+
+Los cambios recientes agregan la pantalla ROOT `index.php?route=preparacion`, orientación de Caja y una bandeja de recibos pendientes en Entregas. Después de publicar estos archivos en el repositorio, en el servidor ejecutar:
+
+```bash
+cd /var/www/html/pipasTlalpan
+git status --short
+# Si hay cambios locales, revisarlos antes de actualizar; no descartarlos.
+git pull --ff-only
+bash scripts/deploy-migrations.sh
+```
+
+El script exige que la aplicación apunte a `pipas_tlalpan` local en puerto 3306, respalda únicamente esa base en `/root/respaldos-pipas` y aplica 002–006 en orden. Solicita dos veces la contraseña administrativa de MariaDB: respaldo y actualización. Se detiene ante errores. No crea usuarios QA, folios ni tarifas; no modifica otros proyectos ni reinicia servicios. Ejecutarlo sin capturas/cobros en curso; las operaciones DDL de MariaDB no se revierten como una transacción y el respaldo debe conservarse. Si falla una migración, no declarar el despliegue completo: revisar el error y el comprobador antes de permitir capturas.
+
+Abrir después `http://189.202.180.44/pipas/index.php?route=preparacion` con ROOT:
+
+1. Confirmar que las tablas están presentes y que la tarifa incluye IVA.
+2. Entrar en Reglas de caja y guardar la confirmación de operación tras revisar su texto. Las políticas de cancelación y extraordinarios son independientes; no se activan por ejecutar SQL.
+3. Asignar la serie y rango de folios autorizados del año actual a cada garza. El sistema no puede inventar la numeración oficial.
+4. Buscar beneficiario, elegir folio y conciliar el consumo previo del mes (incluso cero, con referencia). Confirmar el cobro y descargar el recibo.
+5. En Operación, completar los catálogos pendientes que muestra el panel. Entregas selecciona el recibo cobrado de su garza y registra el servicio realizado. Finanzas elige sus entregas para contrato/periodo y emite el soporte.
+
+Verificación local de esta actualización: 160 comprobaciones HTTP de perfiles, 28 de Caja y 35 de Operación, más 5 comprobaciones del traspaso recibo → entrega → soporte/cancelación. No se ejecutó el script de despliegue contra el servidor dedicado desde esta sesión.
+
 Estos cambios pertenecen únicamente a PIPAS. No requieren modificar Nginx, Apache, PHP-FPM ni los otros proyectos. El código debe subirse al repositorio antes de actualizar el servidor. No ejecutar `scripts/install.php` ni las pruebas con la base operativa.
 
 ## Actualizar y respaldar

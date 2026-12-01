@@ -34,8 +34,18 @@ if($route==='login'){
 }
 if(!isset($_SESSION['user']))redirect('login');
 $_SESSION['last_activity']=time();$userId=(int)$_SESSION['user']['id_usuario'];
-if(!can('read')){http_response_code(403);view('error',['title'=>'Acceso restringido','message'=>'Tu perfil no tiene acceso al módulo Padrón.']);exit;}
+$_SESSION['functional_access']=UserAccess::current($db,$userId);
 try {
+    if($route==='preparacion'){
+        authorize('manage');$installation=SetupStatus::inspect($db);$paymentsReady=!(bool)$installation[1]['missing'];$operationsReady=!(bool)$installation[2]['missing'];
+        view('preparation',['title'=>'Preparar módulos','installation'=>$installation,'databaseName'=>$db->query('SELECT DATABASE()')->fetchColumn(),'paymentsReady'=>$paymentsReady,'operationsReady'=>$operationsReady,'cashSettings'=>$paymentsReady?(new Payments($db,$userId))->settings():null]);exit;
+    }
+    if($route==='dashboard' && !can('read')){
+        if(canPayments())redirect('ps-inicio');
+        if(canOperations())redirect('op-inicio');
+        http_response_code(403);throw new DomainException('Tu usuario no tiene módulos habilitados. Solicita la asignación a ROOT.');
+    }
+    if(!str_starts_with($route,'op-') && !str_starts_with($route,'ps-') && !in_array($route,['cuenta','logout','map-js','map-css'],true))authorize('read');
     if(str_starts_with($route,'op-')){require __DIR__.'/../app/controllers/operations.php';exit;}
     if($route==='padron-excel'){
         authorize('read');$rows=$model->search($_GET,true)['rows'];
@@ -122,13 +132,19 @@ try {
                 flash('Garza y turno actualizados.');redirect('usuarios');
             }
             $name=Validation::text($_POST,'nombre',100);$login=Validation::text($_POST,'usuario',60);$password=Validation::text($_POST,'password',200);
-            $role=Validation::integer($_POST,'perfil',1,11);if(!in_array($role,[1,11],true))throw new DomainException('Perfil inválido.');
+            $template=null;
+            if(isset($_POST['plantilla'])){
+                $template=Validation::text($_POST,'plantilla',30);
+                if(!isset(UserAccess::PROFILES[$template]))throw new DomainException('Perfil funcional inválido.');
+                $role=UserAccess::PROFILES[$template][1];
+            }else{$role=Validation::integer($_POST,'perfil',1,11);if(!in_array($role,[1,11],true))throw new DomainException('Perfil inválido.');}
             if(mb_strlen($password)<12 || strlen($password)>72)throw new DomainException('La contraseña debe tener al menos 12 caracteres y máximo 72 bytes.');
             if(!preg_match('/^[a-zA-Z0-9._-]{3,60}$/D',$login))throw new DomainException('El usuario debe tener 3 a 60 letras, números, puntos o guiones.');
-            Database::transaction($db,function()use($db,$name,$login,$password,$role,$assignment,$model,$userId){
+            Database::transaction($db,function()use($db,$name,$login,$password,$role,$assignment,$model,$userId,$template){
                 Database::query($db,'INSERT INTO usuario(nombre,usuario,password_hash,perfil) VALUES (?,?,?,?)',[$name,$login,password_hash($password,PASSWORD_DEFAULT),$role]);
                 $id=(int)$db->lastInsertId();UserAssignment::save($db,$id,$assignment);
-                $model->audit($userId,null,'Alta de operador',['id_usuario'=>$id,'usuario'=>$login,'perfil'=>$role]+$assignment);
+                if($template!==null)UserAccess::assign($db,$id,$template);
+                $model->audit($userId,null,'Alta de operador',['id_usuario'=>$id,'usuario'=>$login,'perfil'=>$role,'plantilla'=>$template]+$assignment);
             });
             flash('Operador creado con su asignación.');redirect('usuarios');
         }catch(DomainException $e){$error=$e->getMessage();http_response_code(422);}catch(PDOException $e){if(($e->errorInfo[1]??0)!==1062)throw $e;$error='El nombre de usuario ya está ocupado.';http_response_code(422);}

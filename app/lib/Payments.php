@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class Payments {
     public function __construct(public readonly PDO $db, private readonly int $actor) {}
     private function q(string $sql,array $p=[]): PDOStatement {return Database::query($this->db,$sql,$p);}
-    public function ready(): bool {return (bool)$this->q("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='ps_cobro'")->fetchColumn();}
+    public function ready(): bool {return (int)$this->q("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('ps_config','ps_permiso','ps_folio','ps_saldo_inicial','ps_cobro','usuario_asignacion')")->fetchColumn()===6;}
     public function access(bool $root=false): array {
         $u=$this->q('SELECT u.id_usuario,u.nombre,u.perfil,u.activo,a.id_caja,c.activo AS caja_activa,COALESCE(p.cobrar,0) AS cobrar FROM usuario u LEFT JOIN usuario_asignacion a ON a.id_usuario=u.id_usuario LEFT JOIN caja c ON c.id_caja=a.id_caja LEFT JOIN ps_permiso p ON p.id_usuario=u.id_usuario WHERE u.id_usuario=?',[$this->actor])->fetch();
         if(!$u || !$u['activo'] || ((int)$u['perfil']!==1 && ($root || !$u['cobrar'] || !$u['id_caja'] || !$u['caja_activa']))) throw new DomainException('No tienes permiso de caja o una garza activa asignada. Solicita la asignación a ROOT.');

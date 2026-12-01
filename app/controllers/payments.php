@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $payments=new Payments($db,$userId);
-if(!$payments->ready()){http_response_code(503);view('error',['title'=>'Preparar Pago Suministro','message'=>'Falta aplicar la migración 003_pago_suministro.sql en esta base. El Padrón continúa disponible.']);return;}
+if(!$payments->ready()){http_response_code(503);view('module-pending',['title'=>'Preparar caja y recibos']);return;}
 try{$operator=$payments->access(in_array($route,['ps-config','ps-folios'],true));}catch(DomainException $e){http_response_code(403);throw $e;}
 $isRoot=(int)$operator['perfil']===1;
 $settings=$payments->settings();
@@ -27,7 +27,7 @@ if($method==='POST'){
         if($action==='preview')$preview=$payments->batch($_POST,false);
         if($action==='bloque'){
             // Revalidate on commit; the earlier preview is informational, never a reservation.
-            $r=$payments->batch($_POST,true);flash("Bloque procesado: {$r['nuevos']} nuevos, {$r['reasignados']} reasignados, {$r['omitidos']} omitidos.");redirect('ps-folios');
+            $r=$payments->batch($_POST,true);flash("Bloque procesado: {$r['nuevos']} nuevos, {$r['reasignados']} reasignados, {$r['omitidos']} omitidos.");redirect('ps-folios',['caja'=>(int)$_POST['id_caja']]);
         }
         if($action==='saldo'){$payments->opening($id,Validation::integer($_POST,'viajes',0,1000),Validation::text($_POST,'motivo',500));flash('Consumo anterior conciliado. Revisa el importe antes de cobrar.');redirect('ps-cobrar',['id'=>$id,'folio'=>(int)($_GET['folio']??0)]);}
         if($action==='cobrar'){

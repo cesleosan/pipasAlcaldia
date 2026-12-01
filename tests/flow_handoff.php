@@ -1,0 +1,24 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../app/bootstrap.php';require __DIR__.'/../app/lib/OperationDocuments.php';
+$name=trim(file_get_contents(__DIR__.'/../tmp/test-db-name.txt'));
+if(!preg_match('/^pipas_tlalpan_test_\d+$/D',$name))throw new RuntimeException('Solo QA');
+$admin=json_decode(file_get_contents(__DIR__.'/../storage/dev-db-admin.json'),true);
+$db=Database::connect(array_replace($config,['db_name'=>$name,'db_user'=>'root','db_pass'=>$admin['password']]));
+$qa=json_decode(file_get_contents(__DIR__.'/../storage/qa-accounts.json'),true);
+if($qa['database']!==$name)throw new RuntimeException('QA no coincide');
+$root=new Operations($db,$qa['accounts']['root']['id']);$deliveryOp=new Operations($db,$qa['accounts']['entregas']['id']);$finance=new Operations($db,$qa['accounts']['finanzas']['id']);
+$f=json_decode(file_get_contents(__DIR__.'/../tmp/operations-fixtures.json'),true);
+$pending=$deliveryOp->pendingReceipts();if(!$pending)throw new RuntimeException('Ejecuta payment_http.py primero');
+$sale=$pending[0];echo "PASS Caja entrega un recibo disponible a Entregas.\n";
+$unique=bin2hex(random_bytes(5));
+$delivery=$deliveryOp->delivery(['id_cobro'=>$sale['id'],'id_vehiculo'=>$f['vehicle'],'id_territorio'=>$f['territory'],'fecha'=>date('Y-m-d'),'volumen_m3'=>'8','folio_sacmex'=>'QA-FLUJO-'.$unique,'soporte'=>'Documento ficticio de prueba integral','confirmar'=>1]);
+if(in_array($sale['id'],array_column($deliveryOp->pendingReceipts(),'id')))throw new RuntimeException('Recibo sigue pendiente');echo "PASS Recibo entregado desaparece de pendientes.\n";
+$vehicle=$root->one('vehiculo',$f['vehicle']);
+$contract=$root->save('contrato',['numero'=>'QA-FLUJO-'.$unique,'id_organizacion'=>$vehicle['id_organizacion'],'desde'=>date('Y').'-01-01','hasta'=>date('Y').'-12-31','presupuesto'=>'10000.00','activo'=>1]);
+$in=['id_contrato'=>$contract,'id_periodo'=>$f['period'],'entregas'=>[$delivery]];$quote=$finance->quoteInvoice($in);
+$invoice=$finance->invoice($in+['revision'=>$quote['revision'],'solicitud'=>bin2hex(random_bytes(32)),'folio'=>'QA-FLUJO-'.$unique,'reviso'=>'QA Revisión','autorizo'=>'QA Autorización','confirmar'=>1]);
+$record=$finance->invoiceRecord($invoice);if((int)$record['total_centavos']!==$quote['total'])throw new RuntimeException('Importe diferente');echo "PASS Finanzas factura la entrega con el importe revisado.\n";
+if(!str_starts_with(OperationDocuments::pdf($record),'%PDF'))throw new RuntimeException('PDF inválido');echo "PASS Soporte PDF disponible.\n";
+$finance->cancelInvoice($invoice,'Fin de prueba de flujo; documento ficticio');
+if($finance->invoiceRecord($invoice)['estado']!=='cancelada')throw new RuntimeException('Cancelación faltante');echo "PASS Cancelación conserva soporte e historial.\n";
